@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12">
+    <div class="p-4 bg-white border rounded-3">
+      <h1 class="h3 mb-1">Showtimes</h1>
+      <p class="text-muted mb-0">Select a showtime and book seats.</p>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="bg-white border rounded-3 p-3">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Movie</th>
+              <th>Starts</th>
+              <th>Hall</th>
+              <th class="text-end">Seats left</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in movies %}
+            <tr>
+              <td class="fw-semibold">{{ m["title"] }}</td>
+              <td>{{ m["starts_at"] }}</td>
+              <td>{{ m["hall"] }}</td>
+              <td class="text-end"><span class="badge text-bg-success">{{ m["seats_left"] }}</span></td>
+              <td class="text-end">
+                <button class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#bookingModal"
+                        data-movie-id="{{ m['id'] }}"
+                        data-movie-title="{{ m['title'] }}">
+                  Book
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="bg-white border rounded-3 p-3">
+      <h2 class="h5">API</h2>
+      <div class="d-grid gap-2">
+        <button id="btn-health" class="btn btn-outline-secondary">GET /health</button>
+        <button id="btn-movies" class="btn btn-outline-secondary">GET /api/movies</button>
+      </div>
+      <hr />
+      <pre id="api-output" class="bg-dark text-white p-3 rounded-3 small mb-0" style="min-height: 220px; white-space: pre-wrap;"></pre>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="bookingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Book seats</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="booking-form">
+          <input type="hidden" id="movie_id" />
+          <div class="mb-3">
+            <label class="form-label">Movie</label>
+            <input class="form-control" id="movie_title" disabled />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input class="form-control" id="name" maxlength="60" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Seats (1..10)</label>
+            <input type="number" class="form-control" id="seats" min="1" max="10" value="1" required />
+          </div>
+          <div class="alert alert-info d-none" id="booking-result"></div>
+          <div class="d-grid">
+            <button class="btn btn-primary" type="submit">Confirm booking</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const out = document.getElementById("api-output");
+  const setOut = (obj) => out.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+
+  document.getElementById("btn-health").addEventListener("click", async () => {
+    const r = await fetch("/health");
+    setOut(await r.json());
+  });
+
+  document.getElementById("btn-movies").addEventListener("click", async () => {
+    const r = await fetch("/api/movies");
+    setOut(await r.json());
+  });
+
+  const modal = document.getElementById("bookingModal");
+  modal.addEventListener("show.bs.modal", (event) => {
+    const btn = event.relatedTarget;
+    document.getElementById("movie_id").value = parseInt(btn.getAttribute("data-movie-id"), 10);
+    document.getElementById("movie_title").value = btn.getAttribute("data-movie-title");
+    document.getElementById("name").value = "";
+    document.getElementById("seats").value = 1;
+    const res = document.getElementById("booking-result");
+    res.classList.add("d-none");
+    res.textContent = "";
+  });
+
+  document.getElementById("booking-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      movie_id: parseInt(document.getElementById("movie_id").value, 10),
+      name: document.getElementById("name").value,
+      seats: parseInt(document.getElementById("seats").value, 10)
+    };
+    const r = await fetch("/api/bookings", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+    const data = await r.json();
+    const res = document.getElementById("booking-result");
+    res.classList.remove("d-none");
+    res.classList.toggle("alert-info", r.ok);
+    res.classList.toggle("alert-danger", !r.ok);
+    res.textContent = r.ok ? ("Booked. id=" + data.id) : ("Error: " + (data.error || "unknown"));
+    setOut(data);
+    if (r.ok) setTimeout(() => window.location.reload(), 700);
+  });
+</script>
+{% endblock %}
